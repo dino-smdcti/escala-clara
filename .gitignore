@@ -1,0 +1,9 @@
+node_modules
+dist
+*.log
+.claude
+*.tsbuildinfo
+.vercel
+.env*
+.DS_Store
+Thumbs.db
