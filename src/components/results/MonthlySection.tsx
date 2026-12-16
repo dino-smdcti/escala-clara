@@ -73,6 +73,31 @@ function ActionIcon({ action }: { action: HolidayAction }) {
 
 type View = 'model' | number;
 
+/** Lembra se a pessoa recolheu a lista de feriados. Começa aberta na primeira visita. */
+const HOLIDAYS_OPEN_KEY = 'escala-clara:feriados-aberto';
+
+function readHolidaysOpen(): boolean {
+  try {
+    return localStorage.getItem(HOLIDAYS_OPEN_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+/** Uma linha com o que foi escolhido para cada feriado, para mostrar com a lista recolhida. */
+function holidaySummary(holidays: Holiday[], calendar: CalendarSettings, input: SimInput): string {
+  const parts = holidays
+    .filter((h) => choiceFor(calendar, h).action !== 'ignore')
+    .map((h) => {
+      const what = input.operation.days[dayIndexOf(h.date)].open ? ACTION_SHORT[choiceFor(calendar, h).action].toLowerCase() : 'já fecha';
+      return `${shortDate(h.date)} ${h.name} (${what})`;
+    });
+  if (!parts.length) return 'Nenhum feriado marcado neste período.';
+  const folga = holidays.some((h) => choiceFor(calendar, h).action === 'openFolga' && input.operation.days[dayIndexOf(h.date)].open);
+  const rule = folga ? ` Folga de quem trabalha no feriado: ${COMP_RULE_LABEL[calendar.compRule ?? DEFAULT_COMP_RULE].toLowerCase()}.` : '';
+  return `${parts.join(', ')}.${rule}`;
+}
+
 /** Agrupa os dias do mês em semanas de segunda a domingo, só com os dias em que há expediente ou feriado. */
 function weeksOf(m: MonthSchedule): number[][] {
   const out: number[][] = [];
@@ -115,6 +140,15 @@ export function MonthlySection({
   const [state, setState] = useState<{ loading: boolean; progress: number; error?: string; result?: MonthlyResult }>({ loading: false, progress: 0 });
   const [view, setView] = useState<View>(0);
   const [weekIdx, setWeekIdx] = useState(0);
+  const [holidaysOpen, setHolidaysOpen] = useState(readHolidaysOpen);
+  const toggleHolidays = (open: boolean) => {
+    setHolidaysOpen(open);
+    try {
+      localStorage.setItem(HOLIDAYS_OPEN_KEY, open ? '1' : '0');
+    } catch {
+      // Sem armazenamento (modo privado): só não lembra a escolha.
+    }
+  };
   const hasResult = !!state.result;
 
   // A escala do calendário se refaz sozinha quando muda o período, um feriado ou a semana-modelo.
@@ -196,6 +230,99 @@ export function MonthlySection({
           )}
         </div>
 
+        <div className={`holiday-block${holidaysOpen ? '' : ' is-collapsed'}`}>
+          <div className="holiday-head">
+            <div className="holiday-head-text">
+              <h4 id="holidays-title">Feriados do período</h4>
+              <p className="muted small">
+                {holidaysOpen
+                  ? 'Escolha o que fazer em cada feriado: a escala abaixo se ajusta sozinha. Carnaval e Corpus Christi são ponto facultativo: marque se a sua cidade ou estado decretar.'
+                  : holidaySummary(holidays, calendar, input)}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm holiday-toggle"
+              aria-expanded={holidaysOpen}
+              aria-controls="holiday-body"
+              onClick={() => toggleHolidays(!holidaysOpen)}
+            >
+              {holidaysOpen ? 'Recolher' : 'Alterar'}
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={holidaysOpen ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
+              </svg>
+            </button>
+          </div>
+          <div id="holiday-body" hidden={!holidaysOpen}>
+            <ul className="holiday-list" aria-labelledby="holidays-title">
+              {holidays.length === 0 && <li className="muted small">Nenhum feriado nacional neste período.</li>}
+              {holidays.map((h) => {
+                const c = choiceFor(calendar, h);
+                const d = dayIndexOf(h.date);
+                const day = input.operation.days[d];
+                const custom = calendar.custom.find((x) => (x.yearly ? x.date.slice(5) === h.date.slice(5) : x.date === h.date));
+                const opens = c.action === 'openFolga' || c.action === 'openDouble';
+                return (
+                  <li key={h.date} className={`holiday-row${c.action === 'ignore' || !day.open ? ' is-muted' : ''}`}>
+                    <span className="date-tile" aria-label={`${shortDate(h.date)}, ${DAY_LONG[d]}`}>
+                      <strong>{Number(h.date.slice(8))}</strong>
+                      <span>
+                        {MONTH_ABBR[Number(h.date.slice(5, 7)) - 1]}, {DAY_SHORT[d].toLowerCase()}
+                      </span>
+                    </span>
+                    <div className="holiday-name">
+                      <span className="hn">{h.name}</span>
+                      <span className="tag">{SCOPE_LABEL[h.scope]}</span>
+                      {custom && (
+                        <button
+                          type="button"
+                          className="link-btn small"
+                          onClick={() => onCalendarChange({ ...calendar, custom: calendar.custom.filter((x) => x.id !== custom.id) })}
+                        >
+                          Remover
+                        </button>
+                      )}
+                    </div>
+                    {day.open ? (
+                      <div className="holiday-action">
+                        <div className="seg seg-icons" role="radiogroup" aria-label={`O que fazer em ${h.name}`}>
+                          {ACTIONS.map((act) => (
+                            <button
+                              key={act}
+                              type="button"
+                              role="radio"
+                              aria-checked={c.action === act}
+                              className={`seg-btn act-${act}`}
+                              title={ACTION_LABEL[act]}
+                              onClick={() => setChoice(h, { action: act })}
+                            >
+                              <ActionIcon action={act} />
+                              <span>{ACTION_SHORT[act]}</span>
+                            </button>
+                          ))}
+                        </div>
+                        {opens && (
+                          <span className="holiday-hours">
+                            <TimeSelect label="Abre às" value={c.start ?? day.start} onChange={(v) => setChoice(h, { start: v })} />
+                            <span className="muted">às</span>
+                            <TimeSelect label="Fecha às" value={c.end ?? day.end} onChange={(v) => setChoice(h, { end: v })} />
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="muted small holiday-action">Sua empresa já fecha nesse dia</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {holidays.some((h) => choiceFor(calendar, h).action === 'openFolga' && input.operation.days[dayIndexOf(h.date)].open) && (
+              <CompRulePick value={calendar.compRule ?? DEFAULT_COMP_RULE} onChange={(compRule) => onCalendarChange({ ...calendar, compRule })} />
+            )}
+            <AddHoliday onAdd={(h) => onCalendarChange({ ...calendar, custom: [...calendar.custom, h] })} />
+          </div>
+        </div>
+
         <div className="month-tabs" role="tablist" aria-label="O que mostrar">
           {res?.months.map((m, k) => (
             <button key={m.label} type="button" role="tab" aria-selected={view === k} className="month-tab" onClick={() => pickMonth(k)}>
@@ -262,80 +389,6 @@ export function MonthlySection({
           </div>
         )}
 
-        <div className="holiday-block">
-          <div className="holiday-head">
-            <h4>Feriados do período</h4>
-            <p className="muted small">
-              A escala acima se ajusta sozinha a cada escolha. Carnaval e Corpus Christi são ponto facultativo: marque se a sua cidade ou estado decretar.
-            </p>
-          </div>
-          <ul className="holiday-list">
-            {holidays.length === 0 && <li className="muted small">Nenhum feriado nacional neste período.</li>}
-            {holidays.map((h) => {
-              const c = choiceFor(calendar, h);
-              const d = dayIndexOf(h.date);
-              const day = input.operation.days[d];
-              const custom = calendar.custom.find((x) => (x.yearly ? x.date.slice(5) === h.date.slice(5) : x.date === h.date));
-              const opens = c.action === 'openFolga' || c.action === 'openDouble';
-              return (
-                <li key={h.date} className={`holiday-row${c.action === 'ignore' || !day.open ? ' is-muted' : ''}`}>
-                  <span className="date-tile" aria-label={`${shortDate(h.date)}, ${DAY_LONG[d]}`}>
-                    <strong>{Number(h.date.slice(8))}</strong>
-                    <span>
-                      {MONTH_ABBR[Number(h.date.slice(5, 7)) - 1]}, {DAY_SHORT[d].toLowerCase()}
-                    </span>
-                  </span>
-                  <div className="holiday-name">
-                    <span className="hn">{h.name}</span>
-                    <span className="tag">{SCOPE_LABEL[h.scope]}</span>
-                    {custom && (
-                      <button
-                        type="button"
-                        className="link-btn small"
-                        onClick={() => onCalendarChange({ ...calendar, custom: calendar.custom.filter((x) => x.id !== custom.id) })}
-                      >
-                        Remover
-                      </button>
-                    )}
-                  </div>
-                  {day.open ? (
-                    <div className="holiday-action">
-                      <div className="seg seg-icons" role="radiogroup" aria-label={`O que fazer em ${h.name}`}>
-                        {ACTIONS.map((act) => (
-                          <button
-                            key={act}
-                            type="button"
-                            role="radio"
-                            aria-checked={c.action === act}
-                            className={`seg-btn act-${act}`}
-                            title={ACTION_LABEL[act]}
-                            onClick={() => setChoice(h, { action: act })}
-                          >
-                            <ActionIcon action={act} />
-                            <span>{ACTION_SHORT[act]}</span>
-                          </button>
-                        ))}
-                      </div>
-                      {opens && (
-                        <span className="holiday-hours">
-                          <TimeSelect label="Abre às" value={c.start ?? day.start} onChange={(v) => setChoice(h, { start: v })} />
-                          <span className="muted">às</span>
-                          <TimeSelect label="Fecha às" value={c.end ?? day.end} onChange={(v) => setChoice(h, { end: v })} />
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="muted small holiday-action">Sua empresa já fecha nesse dia</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          {holidays.some((h) => choiceFor(calendar, h).action === 'openFolga' && input.operation.days[dayIndexOf(h.date)].open) && (
-            <CompRulePick value={calendar.compRule ?? DEFAULT_COMP_RULE} onChange={(compRule) => onCalendarChange({ ...calendar, compRule })} />
-          )}
-          <AddHoliday onAdd={(h) => onCalendarChange({ ...calendar, custom: [...calendar.custom, h] })} />
-        </div>
       </div>
     </section>
   );

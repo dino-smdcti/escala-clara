@@ -2600,11 +2600,29 @@ table.data tr.is-selected:hover {
 }
 
 .holiday-head {
-  margin-top: 26px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.holiday-head-text {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .holiday-head h4 {
   margin-bottom: 2px;
+}
+
+.holiday-head p {
+  margin: 0;
+  max-width: 72ch;
+}
+
+.holiday-toggle {
+  flex: none;
+  gap: 6px;
 }
 
 .holiday-list {
@@ -3143,9 +3161,27 @@ table.data.holiday-pay-table tfoot td {
 }
 
 .holiday-block {
-  margin-top: 28px;
-  padding-top: 4px;
-  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.holiday-block .holiday-list {
+  margin-top: 14px;
+}
+
+.holiday-block .holiday-row:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 640px) {
+  .holiday-block {
+    padding: 14px;
+  }
+  .holiday-head {
+    flex-direction: column;
+  }
 }
 
 @media (max-width: 900px) {
