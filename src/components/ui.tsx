@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { hhmm } from '../domain/format';
 
 export function Logo() {
@@ -107,20 +107,87 @@ export function Field({ label, children, className }: { label: string; children:
 }
 
 export function MoneyInput({ value, onChange, label, disabled, placeholder }: { value: number | null; onChange: (v: number | null) => void; label: string; disabled?: boolean; placeholder?: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState(() => moneyText(value));
+  const caret = useRef<number | null>(null);
+  // Muda a cada tecla, mesmo quando o texto fica igual, para o cursor ser reposto.
+  const [tick, setTick] = useState(0);
+
+  // Valor trocado de fora (exemplo, "Não sei informar", arquivo aberto): refaz o texto.
+  useEffect(() => {
+    if (parseMoney(text) !== value) setText(moneyText(value));
+  }, [value]);
+
+  // Depois de pôr os pontos, devolve o cursor para junto do mesmo algarismo.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (caret.current != null && el && document.activeElement === el) el.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [tick]);
+
   return (
     <div className="input-prefix">
       <b aria-hidden="true">R$</b>
       <input
+        ref={ref}
         className="input num"
         inputMode="decimal"
         aria-label={label}
         disabled={disabled}
         placeholder={placeholder}
-        value={value == null ? '' : String(value).replace('.', ',')}
-        onChange={(e) => onChange(parseNumber(e.target.value))}
+        value={text}
+        onChange={(e) => {
+          const kind = (e.nativeEvent as InputEvent).inputType;
+          let raw = e.target.value;
+          let sel = e.target.selectionStart ?? raw.length;
+          const marks = (s: string) => s.replace(/[^\d,]/g, '');
+          // Apagou só um ponto de milhar: apaga o algarismo ao lado dele.
+          if (marks(raw) === marks(text) && raw.length < text.length) {
+            if (kind === 'deleteContentBackward' && sel > 0) {
+              raw = raw.slice(0, sel - 1) + raw.slice(sel);
+              sel -= 1;
+            } else if (kind === 'deleteContentForward') raw = raw.slice(0, sel) + raw.slice(sel + 1);
+          }
+          // Colado como "2500.50": o ponto é a vírgula dos centavos.
+          if (kind === 'insertFromPaste' && !raw.includes(',')) raw = raw.replace(/\.(\d{1,2})$/, ',$1');
+          const before = (raw.slice(0, sel).match(/[\d,]/g) ?? []).length;
+          const next = typingMoney(raw);
+          let pos = 0;
+          for (let seen = 0; pos < next.length && seen < before; pos++) if (/[\d,]/.test(next[pos])) seen++;
+          caret.current = pos;
+          setText(next);
+          setTick((t) => t + 1);
+          onChange(parseMoney(next));
+        }}
       />
     </div>
   );
+}
+
+/** Texto de um valor em reais, com ponto de milhar: 140000 → "140.000"; 1234.5 → "1.234,50". */
+export function moneyText(v: number | null): string {
+  if (v == null) return '';
+  const [int, dec] = Math.abs(v).toFixed(2).split('.');
+  const out = int.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (dec === '00' ? '' : `,${dec}`);
+  return v < 0 ? `-${out}` : out;
+}
+
+/** Reformata o que está sendo digitado: pontos de milhar no lugar certo, vírgula e até 2 casas de centavos. */
+export function typingMoney(raw: string): string {
+  const clean = raw.replace(/[^\d,]/g, '');
+  const comma = clean.indexOf(',');
+  const int = (comma < 0 ? clean : clean.slice(0, comma)).replace(/^0+(?=\d)/, '');
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  if (comma < 0) return grouped;
+  return `${grouped || '0'},${clean.slice(comma + 1).replace(/,/g, '').slice(0, 2)}`;
+}
+
+/** Lê um valor em reais escrito com ponto de milhar e vírgula nos centavos. */
+export function parseMoney(text: string): number | null {
+  const clean = text.replace(/[^\d,]/g, '');
+  if (!/\d/.test(clean)) return null;
+  const n = Number(clean.replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
 }
 
 export function NumberInput({
