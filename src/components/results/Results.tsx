@@ -634,7 +634,8 @@ function Assumptions({ input }: { input: SimInput }) {
       <ul>
         <li>
           Encargos de {pct(fin.charges)} sobre o salário{fin.chargesAssumed ? ' (estimativa, você não informou)' : ''}; benefícios de {money(fin.benefits)} por nova
-          contratação{fin.benefitsAssumed ? ' (estimativa)' : ''}.
+          contratação{fin.benefitsAssumed ? ' (estimativa)' : ''}. Os encargos são uma média, apenas para demonstração: para valores exatos, procure o seu
+          contador.
         </li>
         <li>
           Horas extras com adicional de {pct(fin.otPct)}

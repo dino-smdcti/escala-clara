@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { money } from '../../domain/format';
+import { ASSUMPTIONS } from '../../domain/rules';
 import type { ChargesRegime, Finance, Preferences } from '../../domain/types';
 import { Check, MoneyInput, NumberInput } from '../ui';
 import type { StepProps } from '../Wizard';
@@ -23,6 +25,8 @@ const REGIMES: { id: ChargesRegime; label: string }[] = [
 export function StepPrefs({ input, update, remember, setRemember }: StepProps) {
   const f = input.finance;
   const setFin = <K extends keyof Finance>(k: K, v: Finance[K]) => update((d) => void (d.finance[k] = v));
+  const openDays = input.operation.days.filter((d) => d.open).length;
+  const perDay = f.monthlyRevenue != null && openDays ? f.monthlyRevenue / ASSUMPTIONS.weeksPerMonth / openDays : null;
 
   return (
     <>
@@ -73,6 +77,15 @@ export function StepPrefs({ input, update, remember, setRemember }: StepProps) {
               {f.chargesRegime === 'presumido' && 'Usaremos 68% sobre o salário.'}
               {f.chargesRegime === 'unknown' && 'Usaremos 40% sobre o salário, um valor intermediário.'}
             </p>
+            <div className="alert warn charges-note" role="note">
+              <span className="alert-icon" aria-hidden="true">
+                !
+              </span>
+              <p>
+                Esses percentuais são médias. O cálculo não é exato e serve apenas como demonstração: os encargos reais dependem da atividade, do
+                enquadramento e da folha de cada empresa. Para valores precisos, procure o seu contador.
+              </p>
+            </div>
           </div>
         </div>
 
@@ -80,7 +93,17 @@ export function StepPrefs({ input, update, remember, setRemember }: StepProps) {
           <div className="fin-grid">
             <FinField label="Benefícios por funcionário, por mês" hint="Vale-transporte, refeição, plano de saúde." value={f.benefits} onChange={(v) => setFin('benefits', v)} money />
             <FinField label="Adicional de horas extras" hint="O mínimo legal é 50%." value={f.overtimePct} onChange={(v) => setFin('overtimePct', v)} suffix="%" />
-            <FinField label="Faturamento médio por dia" value={f.dailyRevenue} onChange={(v) => setFin('dailyRevenue', v)} money />
+            <FinField
+              label="Faturamento médio por mês"
+              hint={
+                perDay != null
+                  ? `Cerca de ${money(perDay)} por dia aberto. Nas contas, cada dia recebe uma parte conforme o movimento.`
+                  : 'Todas as vendas do mês. O faturamento de cada dia é estimado a partir dele.'
+              }
+              value={f.monthlyRevenue}
+              onChange={(v) => setFin('monthlyRevenue', v)}
+              money
+            />
             <FinField
               label="Margem de contribuição"
               hint="Quanto sobra de cada R$ 100 vendidos depois de pagar a mercadoria e os impostos."

@@ -53,7 +53,7 @@ export interface Fin {
   margin: number | null;
   firstHourSales: number | null;
   lastHourSales: number | null;
-  dailyRevenue: number | null;
+  monthlyRevenue: number | null;
   budget: number | null;
   chargesAssumed: boolean;
   benefitsAssumed: boolean;
@@ -80,7 +80,7 @@ export function resolveFinance(f: Finance): Fin {
     margin: f.marginPct != null ? f.marginPct / 100 : null,
     firstHourSales: f.firstHourSales,
     lastHourSales: f.lastHourSales,
-    dailyRevenue: f.dailyRevenue,
+    monthlyRevenue: f.monthlyRevenue,
     budget: f.budget,
   };
 }
@@ -1546,6 +1546,20 @@ export function evaluate(ctx: Ctx, plan: Plan): Evaluation {
 
 export const STRATEGY_ORDER: StrategyId[] = ['reorg', 'overtime', 'partTime', 'fullTime', 'hours', 'hybrid'];
 
+/**
+ * Faturamento estimado de um dia da semana, a partir do faturamento mensal:
+ * mês ÷ semanas do mês dá a semana, repartida entre os dias abertos conforme o movimento de cada um.
+ */
+export function dayRevenue(ctx: Ctx, d: number): number | null {
+  const monthly = ctx.input.finance.monthlyRevenue;
+  if (monthly == null) return null;
+  const week = monthly / WPM;
+  const total = ctx.dayDemandTotal.reduce((a, b) => a + b, 0);
+  if (total > 0) return (week * ctx.dayDemandTotal[d]) / total;
+  const open = ctx.input.operation.days.filter((x) => x.open).length;
+  return open && ctx.input.operation.days[d].open ? week / open : 0;
+}
+
 /** Receita perdida por semana quando o horário é encurtado. */
 export function lostRevenueWeek(input: SimInput, trims: Trim[], base: Ctx): number | null {
   const f = input.finance;
@@ -1562,12 +1576,12 @@ export function lostRevenueWeek(input: SimInput, trims: Trim[], base: Ctx): numb
     };
     if (t.close) {
       if (f.lastHourSales != null) total += (f.lastHourSales / 60) * t.close;
-      else if (f.dailyRevenue != null) total += f.dailyRevenue * share(day.end - t.close, day.end);
+      else if (f.monthlyRevenue != null) total += dayRevenue(base, d)! * share(day.end - t.close, day.end);
       else return null;
     }
     if (t.open) {
       if (f.firstHourSales != null) total += (f.firstHourSales / 60) * t.open;
-      else if (f.dailyRevenue != null) total += f.dailyRevenue * share(day.start, day.start + t.open);
+      else if (f.monthlyRevenue != null) total += dayRevenue(base, d)! * share(day.start, day.start + t.open);
       else return null;
     }
   }

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { crossTrainAdvice, crossTrainInput, gapSentence, recOf, roleGaps } from './diagnosis';
-import { buildContext, evaluate, outsideMinutes, runJourney, segments, simulate, solve } from './engine';
+import { buildContext, dayRevenue, evaluate, outsideMinutes, runJourney, segments, simulate, solve } from './engine';
 import { exampleInput, presetFor, SEGMENTS } from './presets';
-import { JOURNEYS, journeyByHours, journeyInForce, LEGAL } from './rules';
+import { normalize } from '../export/file';
+import { ASSUMPTIONS, JOURNEYS, journeyByHours, journeyInForce, LEGAL } from './rules';
+import type { SimInput } from './types';
 
 describe('regras de jornada', () => {
   it('distribui as jornadas em 5 dias', () => {
@@ -175,5 +177,23 @@ describe('dias de expediente curto', () => {
         });
       }
     }
+  });
+});
+
+describe('faturamento mensal', () => {
+  it('reparte o mês entre os dias abertos conforme o movimento', () => {
+    const input = exampleInput();
+    const ctx = buildContext(input, journeyByHours(42)!);
+    const days = Array.from({ length: 7 }, (_, d) => dayRevenue(ctx, d)!);
+    const week = input.finance.monthlyRevenue! / ASSUMPTIONS.weeksPerMonth;
+    expect(days.reduce((a, b) => a + b, 0)).toBeCloseTo(week, 6);
+    expect(days[6]).toBe(0); // domingo fechado
+    expect(days[5]).toBeLessThan(days[0]); // sábado abre só de manhã
+  });
+
+  it('converte o faturamento por dia de respostas antigas', () => {
+    const input = exampleInput();
+    const old = { ...input, finance: { ...input.finance, monthlyRevenue: undefined, dailyRevenue: 1000 } } as unknown as SimInput;
+    expect(normalize(old).finance.monthlyRevenue).toBe(Math.round(1000 * 6 * ASSUMPTIONS.weeksPerMonth));
   });
 });

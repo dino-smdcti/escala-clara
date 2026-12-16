@@ -295,6 +295,10 @@ export function PrintReport({
                 <td className="r num">{fin.margin == null ? 'Não informada' : pct(fin.margin)}</td>
               </tr>
               <tr>
+                <th>Faturamento médio por mês</th>
+                <td className="r num">{fin.monthlyRevenue == null ? 'Não informado' : money(fin.monthlyRevenue)}</td>
+              </tr>
+              <tr>
                 <th>Orçamento mensal disponível</th>
                 <td className="r num">{fin.budget == null ? 'Não informado' : money(fin.budget)}</td>
               </tr>
@@ -328,8 +332,8 @@ export function PrintReport({
           </table>
         </div>
         <p className="rp-note">
-          Salários mantidos na redução da jornada; valor da hora pelo divisor 220, 210 ou 200; mês de 4,33 semanas. Valores estimados: confirme com seu contador e com a
-          convenção coletiva antes de aplicar.
+          Salários mantidos na redução da jornada; valor da hora pelo divisor 220, 210 ou 200; mês de 4,33 semanas. Os encargos são uma média: o cálculo não é exato e
+          serve apenas como demonstração. Confirme os valores com o seu contador e com a convenção coletiva antes de aplicar.
         </p>
       </Section>
 

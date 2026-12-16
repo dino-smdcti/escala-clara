@@ -1,6 +1,7 @@
 import { COMP_RULES, defaultCalendar, MAX_MONTHS, type CalendarSettings, type CompRule } from '../domain/calendar';
 import { presetFor } from '../domain/presets';
-import type { SimInput } from '../domain/types';
+import { ASSUMPTIONS } from '../domain/rules';
+import type { Finance, SimInput } from '../domain/types';
 
 const STORAGE_KEY = 'escala-clara:respostas';
 
@@ -50,7 +51,7 @@ export function normalize(input: SimInput): SimInput {
     lunch: { ...base.lunch, ...input.lunch },
     demand: { base: input.demand?.base ?? {}, peaks: input.demand?.peaks ?? [] },
     prefs: { ...base.prefs, ...input.prefs },
-    finance: { ...base.finance, ...input.finance },
+    finance: normalizeFinance(base.finance, input),
     forcedHires: undefined,
     calendar: normalizeCalendar(input.calendar),
   };
@@ -82,6 +83,17 @@ export function clearLocal() {
 }
 
 /** Confere os feriados e o período lidos de um arquivo ou do navegador. */
+/** Respostas antigas guardavam o faturamento por dia: vira o do mês (dia × dias abertos × semanas do mês). */
+function normalizeFinance(base: Finance, input: SimInput): Finance {
+  const { dailyRevenue, ...rest } = (input.finance ?? {}) as Partial<Finance> & { dailyRevenue?: number | null };
+  const out: Finance = { ...base, ...rest };
+  if (out.monthlyRevenue == null && typeof dailyRevenue === 'number') {
+    const open = input.operation.days.filter((d) => d.open).length;
+    out.monthlyRevenue = Math.round(dailyRevenue * open * ASSUMPTIONS.weeksPerMonth);
+  }
+  return out;
+}
+
 function normalizeCalendar(c: unknown): CalendarSettings {
   const base = defaultCalendar();
   if (!c || typeof c !== 'object') return base;

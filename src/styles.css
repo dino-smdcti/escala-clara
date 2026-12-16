@@ -2019,6 +2019,17 @@ table.data tr.is-selected:hover {
   background: var(--warn);
 }
 
+.charges-note {
+  margin-top: 12px;
+  padding: 12px 14px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.charges-note p {
+  margin: 0;
+}
+
 .plan-line {
   list-style: none;
   padding: 0;

@@ -1,7 +1,7 @@
 /**
  * Transforma os números do motor em diagnóstico em português simples.
  */
-import { buildContext, coverageOf, evaluate, openSpan, SLOT, SPD, type Ctx, type Evaluation } from './engine';
+import { buildContext, coverageOf, dayRevenue, evaluate, openSpan, SLOT, SPD, type Ctx, type Evaluation } from './engine';
 import { clock, countOf, DAY_LONG, DAY_SHORT, duration, hhmm, money, pct, plural } from './format';
 import { ASSUMPTIONS, journeyByHours, LEGAL, type JourneyDef } from './rules';
 import type { JourneyResult, Plan, SimInput, StrategyId, StrategyResult } from './types';
@@ -458,14 +458,15 @@ export function hourProfit(input: SimInput, ctx: Ctx): HourProfit[] {
 
     let sales: number | null = kind === 'last' ? fin.lastHourSales : fin.firstHourSales;
     let salesEstimated = false;
-    if (sales == null && fin.dailyRevenue != null) {
-      let share = 0;
+    if (sales == null && fin.monthlyRevenue != null) {
+      // Faturamento do dia (estimado do mensal) × parte do movimento do dia que cai nessa hora.
+      let total = 0;
       for (const d of days) {
         let part = 0;
         for (let m = from; m < to; m += SLOT) part += ctx.dAll[d * SPD + m / SLOT];
-        share += ctx.dayDemandTotal[d] ? part / ctx.dayDemandTotal[d] : 0;
+        total += ctx.dayDemandTotal[d] ? (dayRevenue(ctx, d)! * part) / ctx.dayDemandTotal[d] : 0;
       }
-      sales = fin.dailyRevenue * (share / days.length);
+      sales = total / days.length;
       salesEstimated = true;
     }
     const contribution = sales != null && fin.margin != null ? sales * fin.margin : null;

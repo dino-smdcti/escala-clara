@@ -584,7 +584,7 @@ export async function exportWorkbook(
       ['Adicional aos domingos', 1, '0%'],
       ['Reflexo das extras no DSR', 1 / 6, '0.0%'],
       ['Margem de contribuição', fin.margin ?? 'Não informada', '0%'],
-      ['Faturamento médio por dia', fin.dailyRevenue ?? 'Não informado', MONEY],
+      ['Faturamento médio por mês', fin.monthlyRevenue ?? 'Não informado', MONEY],
       ['Vendas na primeira hora', fin.firstHourSales ?? 'Não informado', MONEY],
       ['Vendas na última hora', fin.lastHourSales ?? 'Não informado', MONEY],
       ['Orçamento mensal disponível', fin.budget ?? 'Não informado', MONEY],
@@ -622,7 +622,7 @@ export async function exportWorkbook(
     row = note(
       ws,
       row,
-      'Salários mantidos na redução da jornada. Valor da hora pelo divisor 220, 210 ou 200. Valores estimados: confirme com seu contador e com a convenção coletiva da sua categoria.',
+      'Salários mantidos na redução da jornada. Valor da hora pelo divisor 220, 210 ou 200. Os encargos são uma média: o cálculo não é exato e serve apenas como demonstração. Confirme os valores com o seu contador e com a convenção coletiva da sua categoria.',
       cols,
       30,
     );

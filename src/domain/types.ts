@@ -103,7 +103,8 @@ export interface Finance {
   chargesPct: number | null;
   benefits: number | null;
   overtimePct: number | null;
-  dailyRevenue: number | null;
+  /** Faturamento médio por mês. O do dia sai daqui, dividido pelos dias abertos conforme o movimento. */
+  monthlyRevenue: number | null;
   firstHourSales: number | null;
   lastHourSales: number | null;
   marginPct: number | null;
